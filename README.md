@@ -30,6 +30,26 @@ Validációs RMSE a 4-es strict unit értékelhető sorain (380 fotó).
 
 **Saját feature: `page_frac`.** A 7 feature nem látja, milyen messziről fotózták a lapot, ezért azt mérem, a kép mekkora része papír (Otsu küszöb felett). A tanító sorokon futtatott CV-ben ez volt a legjobb a 3 jelöltből, validáción 0,1732-ről 0,1723-ra javít, ez kicsi.
 
+### 4. labor házi
+
+A tanítások processzoron futottak, a validáció ugyanaz a 380 fotó. A részletek a `notebooks/lab4_hazi.ipynb` notebookban vannak.
+
+**predict.py a CNN modellhez.** A checkpointból visszaépíti a hálót, a képet a `preprocess_one` dolgozza fel, a jóslatot a `loss.predict` adja. Először 0,1815 jött ki a tanításkori 0,1817 helyett. A tanító tábla bájtokat tárol, ezért a 0,5 szürke keret ott 128/255 lett, a `preprocess_one` viszont 0,5 maradt. Most ugyanúgy kerekít, és a két szám pontosan egyezik.
+
+**Hosszabb tanítás, safe augmentációval.**
+
+| epoch | val RMSE | legjobb epoch |
+|---|---|---|
+| 8 | 0,1797 | 6 |
+| 12 | 0,1643 | 9 |
+| 16 | 0,1656 | 10 |
+
+A 12 epoch biztosan jobb a 8 epochnál, a 16 már nem hoz többet. A 16 epochos futás a 10. epoch után nem javult, ez a túltanulás eleje, főleg a táblázatokon.
+
+**E3.** A kevert címkékkel 0,2351 lett, ez a konstans, tehát az ellenőrzés rendben van. A legjobb epoch kiválasztása a validáción 0,0047 értékkel szebb számot ad, de ez kukucskálás. A weight decay 0 és 0,5, a GroupNorm és a resnet_small nem javított az alaphoz képest (0,1756), a különbségek a zajon belül vannak.
+
+**Early stopping.** Ez a 3. labor házijában megvolt, fent látszik.
+
 ## Before the lab
 
 Do these at home. In class they cost the hour.

@@ -50,7 +50,10 @@ import torch
 import yaml
 from PIL import Image
 
+from src import losses
 from src.data.dataset import pixels_of_image
+from src.data.inputs import preprocess_one
+from src.models.build import build_model
 from src.models.mlp import MLP
 
 CACHE_SIZE = 768
@@ -60,9 +63,21 @@ def load_model(checkpoint: Path, cfg: dict):
     """Rebuild the architecture from the config and load the saved weights.
 
     Put the model in eval mode and disable gradients. Return something callable
-    that maps one preprocessed image to one float.
+    that maps one image path to one float.
     """
-    ckpt = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    ckpt = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    if "loss_state" in ckpt:
+        loss = losses.from_state(ckpt["loss_state"])
+        model = build_model(ckpt["config"], ckpt["in_shape"], loss)
+        model.load_state_dict(ckpt["state_dict"])
+        model.eval()
+
+        @torch.no_grad()
+        def run_cnn(image_path) -> float:
+            return float(loss.predict(model(preprocess_one(image_path, ckpt["config"], ckpt)))[0])
+
+        return run_cnn
+
     model = MLP(in_dim=ckpt["in_dim"], hidden=list(ckpt["config"]["model"]["hidden"]),
                 dropout=ckpt["config"]["model"]["dropout"])
     model.load_state_dict(ckpt["state_dict"])
@@ -70,7 +85,8 @@ def load_model(checkpoint: Path, cfg: dict):
     mean, scale = ckpt["scaler_mean"], ckpt["scaler_scale"]
 
     @torch.no_grad()
-    def run(pixels) -> float:
+    def run(image_path) -> float:
+        pixels = preprocess(image_path, cfg)
         return float(model(torch.as_tensor((pixels - mean) / scale, dtype=torch.float32)[None])[0])
 
     return run
@@ -95,7 +111,7 @@ def preprocess(image_path: Path, cfg: dict):
 
 def predict_one(model, image_path: Path, cfg: dict) -> float:
     """One image in, one number out."""
-    return model(preprocess(image_path, cfg))
+    return model(image_path)
 
 
 def main() -> None:
